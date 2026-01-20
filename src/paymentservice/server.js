@@ -101,6 +101,9 @@ class HipsterShopServer {
   }
 }
 
-HipsterShopServer.PORT = process.env.PORT;
+HipsterShopServer.PORT = process.env.PORT || 50051;  // fallback port
 
 module.exports = HipsterShopServer;
+
+
+

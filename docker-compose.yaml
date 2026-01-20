@@ -1,0 +1,215 @@
+services:
+  # ===========================
+  # FRONTEND (Go)
+  # ===========================
+  frontend:
+    build:
+      context: ./src/frontend
+    ports:
+      - "${FRONTEND_PORT}:8080"
+    depends_on:
+      - productcatalogservice
+      - cartservice
+      - checkoutservice
+      - recommendationservice
+      - adservice
+      - currencyservice
+      - shippingservice
+    env_file:
+      - .env
+    environment:
+      - PRODUCT_CATALOG_SERVICE_ADDR=${PRODUCT_CATALOG_SERVICE_ADDR}
+      - CART_SERVICE_ADDR=${CART_SERVICE_ADDR}
+      - CHECKOUT_SERVICE_ADDR=${CHECKOUT_SERVICE_ADDR}
+      - RECOMMENDATION_SERVICE_ADDR=${RECOMMENDATION_SERVICE_ADDR}
+      - SHIPPING_SERVICE_ADDR=${SHIPPING_SERVICE_ADDR}
+      - CURRENCY_SERVICE_ADDR=currencyservice:7000
+      - AD_SERVICE_ADDR=${AD_SERVICE_ADDR}
+      - ENABLE_TRACING="0"
+      - DISABLE_PROFILER="1"
+    networks:
+      - microservices-network
+    volumes:
+      - ./src/frontend/templates:/app/templates
+      - ./src/frontend/static:/app/static
+
+  # ===========================
+  # CHECKOUT SERVICE
+  # ===========================
+  checkoutservice:
+    build:
+      context: ./src/checkoutservice
+    expose:
+      - "${CHECKOUT_SERVICE_PORT}"
+    depends_on:
+      - paymentservice
+      - shippingservice
+      - emailservice
+    env_file:
+      - .env
+    environment:
+      - PAYMENT_SERVICE_ADDR=${PAYMENT_SERVICE_ADDR}
+      - SHIPPING_SERVICE_ADDR=${SHIPPING_SERVICE_ADDR}
+      - EMAIL_SERVICE_ADDR=${EMAIL_SERVICE_ADDR}
+      - ENABLE_TRACING= "0"
+      - DISABLE_PROFILER= "1"
+    networks:
+      - microservices-network
+
+  # ===========================
+  # SHIPPING SERVICE
+  # ===========================
+  shippingservice:
+    build:
+      context: ./src/shippingservice
+    expose:
+      - "${SHIPPING_SERVICE_PORT}"
+    env_file:
+      - .env
+    environment:
+      ENABLE_TRACING: 0
+      DISABLE_PROFILER: 1
+    networks:
+      - microservices-network
+
+  # ===========================
+  # PRODUCT CATALOG SERVICE
+  # ===========================
+  productcatalogservice:
+    build:
+      context: ./src/productcatalogservice
+    expose:
+      - "${PRODUCT_CATALOG_PORT}"
+    env_file:
+      - .env
+    environment:
+      ENABLE_TRACING: 0
+      DISABLE_PROFILER: 1
+    networks:
+      - microservices-network
+  redis-cart:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - microservices-network
+  # ===========================
+  # CART SERVICE (.NET)
+  # ===========================
+  cartservice:
+    build:
+      context: ./src/cartservice/src
+    expose:
+      - "7070"
+    depends_on:
+      - redis
+    env_file:
+      - .env
+    environment:
+      REDIS_ADDR: "redis-cart:6379"
+      ENABLE_TRACING: 0
+      DISABLE_PROFILER: 1
+    networks:
+      - microservices-network
+
+  # ===========================
+  # REDIS
+  # ===========================
+  redis:
+    image: redis:6
+    expose:
+      - "6379"
+    env_file:
+      - .env
+    environment:
+      ENABLE_TRACING: 0
+      DISABLE_PROFILER: 1
+    networks:
+      - microservices-network
+
+  # ===========================
+  # CURRENCY SERVICE
+  # ===========================
+  currencyservice:
+    build:
+      context: ./src/currencyservice
+    ports:
+      - "7000:7000"
+    environment:
+      ENABLE_TRACING: 0
+      DISABLE_PROFILER: 1
+      CURRENCY_SERVICE_PORT: 7000
+    networks:
+      - microservices-network
+
+  # ===========================
+  # ADSERVICE (Java)
+  # ===========================
+  adservice:
+    build:
+      context: ./src/adservice
+    ports:
+      - "${AD_SERVICE_PORT}:9555"
+    env_file:
+      - .env
+    environment:
+      ENABLE_TRACING: 0
+      DISABLE_PROFILER: 1
+    networks:
+      - microservices-network
+
+  # ===========================
+  # EMAIL SERVICE
+  # ===========================
+  emailservice:
+    build:
+      context: ./src/emailservice
+    expose:
+      - "${EMAIL_SERVICE_PORT}"
+    env_file:
+      - .env
+    environment:
+      ENABLE_TRACING: 0
+      DISABLE_PROFILER: 1
+    networks:
+      - microservices-network
+
+  # ===========================
+  # PAYMENT SERVICE
+  # ===========================
+  paymentservice:
+    build:
+      context: ./src/paymentservice
+    env_file:
+      - .env
+    environment:
+      GCLOUD_PROFILER_ENABLED: "false"
+      PAYMENT_SERVICE_PORT: 50051
+      PAYMENT_SERVICE_ADDR: paymentservice:50051
+      ENABLE_TRACING: 0
+      DISABLE_PROFILER: 1
+    expose:
+      - "50051"
+    networks:
+      - microservices-network
+  # ===========================
+  # RECOMMENDATION SERVICE (Python)
+  # ===========================
+  recommendationservice:
+    build:
+      context: ./src/recommendationservice
+    expose:
+    - "8080"
+    networks:
+    - microservices-network
+    environment:
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      CART_SERVICE_ADDR: cartservice:7070
+      CURRENCY_SERVICE_ADDR: currencyservice:7000
+      ENABLE_TRACING: 0
+      DISABLE_PROFILER: 1
+networks:
+    microservices-network:
+        driver: bridge
+    
+
